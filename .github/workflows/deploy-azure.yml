@@ -1,0 +1,37 @@
+# Despliega el back en Azure App Service (fiadoclaro-api-seb) en cada push a main.
+# Azure instala requirements.txt al recibir el zip (SCM_DO_BUILD_DURING_DEPLOYMENT=true)
+# y arranca con el comando ya configurado en el App Service (alembic + seed + uvicorn).
+# Secreto necesario: AZURE_WEBAPP_PUBLISH_PROFILE (perfil de publicación del App Service).
+name: Deploy back a Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Revisar que el código compile
+        run: python -m compileall -q app scripts alembic
+
+      - name: Empaquetar
+        run: zip -qr app.zip . -x '.git/*' '.github/*' 'tests/*'
+
+      - name: Desplegar en Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: fiadoclaro-api-seb
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: app.zip
